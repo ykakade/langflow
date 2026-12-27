@@ -42,6 +42,10 @@ def types_compatible(output_types: list[str], input_types: list[str]) -> bool:
 
 
 class Edge:
+    # Replaced whenever an existing edge is pointed at another vertex, so that graphs
+    # can tell their vertex-to-edges index is out of date. Compared by identity.
+    endpoint_revision = object()
+
     def __init__(self, source: Vertex, target: Vertex, edge: EdgeData):
         self.source_id: str = source.id if source else ""
         self.target_id: str = target.id if target else ""
@@ -101,6 +105,13 @@ class Edge:
                 raise ValueError(msg)
         # Validate in __init__ to fail fast
         self.validate_edge(source, target)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        # The first assignment is construction, which cannot affect an existing index.
+        rebinds_endpoint = name in {"source_id", "target_id"} and self.__dict__.get(name, value) != value
+        super().__setattr__(name, value)
+        if rebinds_endpoint:
+            Edge.endpoint_revision = object()
 
     def to_data(self):
         return self._data

@@ -23,6 +23,7 @@ from lfx.graph.edge.base import CycleEdge, Edge
 from lfx.graph.exceptions import GraphPausedException
 from lfx.graph.graph.constants import Finish, lazy_load_vertex_dict
 from lfx.graph.graph.cycle_control import check_cycles_are_controlled
+from lfx.graph.graph.edge_list import EdgeList
 from lfx.graph.graph.runnable_vertices_manager import RunnableVerticesManager
 from lfx.graph.graph.schema import GraphData, GraphDump, StartConfigDict, VertexBuildResult
 from lfx.graph.graph.state_model import create_state_model_from_graph
@@ -144,6 +145,10 @@ def _serving_trace_end_user_enabled() -> bool:
 class Graph:
     """A class representing a graph of vertices and edges."""
 
+    # (edges.revision, Edge.endpoint_revision, edges by vertex id), built on first use.
+    # Derived data: never pickled and never shared with a copy.
+    _edge_index: tuple[object, object, dict[str, list[CycleEdge]]] | None = None
+
     def __init__(
         self,
         start: Component | None = None,
@@ -245,7 +250,7 @@ class Graph:
         self.conditionally_excluded_vertices: set = set()  # Vertices excluded by conditional routing
         self.conditional_exclusion_sources: dict[str, set[str]] = {}  # Maps source vertex -> excluded vertices
         self.conditional_exclusion_outputs: dict[str, set[str]] = {}  # Maps source vertex -> excluded outputs
-        self.edges: list[CycleEdge] = []
+        self.edges = []
         self.vertices: list[Vertex] = []
         self.run_manager = RunnableVerticesManager()
         self._vertices: list[NodeData] = []
@@ -334,6 +339,16 @@ class Graph:
         if not self._state_model:
             self._state_model = create_state_model_from_graph(self)
         return self._state_model
+
+    @property
+    def edges(self) -> list[CycleEdge]:
+        """The edges of the graph, in order. The list can be mutated in place."""
+        return self._edge_list
+
+    @edges.setter
+    def edges(self, edges: list[CycleEdge]) -> None:
+        # A plain list is copied, so later changes must go through ``graph.edges``.
+        self._edge_list = edges if isinstance(edges, EdgeList) else EdgeList(edges)
 
     def __add__(self, other):
         if not isinstance(other, Graph):
@@ -1775,7 +1790,7 @@ class Graph:
         return {
             "_snapshot_history_limit": self._snapshot_history_limit,
             "vertices": self.vertices,
-            "edges": self.edges,
+            "edges": list(self.edges),
             "flow_id": self.flow_id,
             "source_flow_id": self.source_flow_id,
             "runs_stored_flow": self.runs_stored_flow,
@@ -1976,6 +1991,7 @@ class Graph:
         else:
             state["run_manager"] = RunnableVerticesManager.from_dict(run_manager)
         self.__dict__.update(state)
+        self.edges = self.__dict__.pop("edges")
         self.__dict__.setdefault("_snapshots", [])
         self.__dict__.setdefault("_call_order", [])
         self.vertex_map = {vertex.id: vertex for vertex in self.vertices}
@@ -2676,6 +2692,28 @@ class Graph:
             result_dict=result_dict, params=params, valid=valid, artifacts=artifacts, vertex=vertex
         )
 
+    def _get_edges_by_vertex(self) -> dict[str, list[CycleEdge]]:
+        """Map each vertex id to its edges, in ``self.edges`` order.
+
+        The map is rebuilt when ``self.edges`` was replaced or mutated, or when any edge
+        was pointed at another vertex.
+        """
+        edges = self._edge_list
+        # Read both revisions before the edges: a change made during the pass then
+        # leaves the new index already out of date instead of silently incomplete.
+        edges_revision, endpoint_revision = edges.revision, Edge.endpoint_revision
+        index = self._edge_index
+        if index is not None and index[0] is edges_revision and index[1] is endpoint_revision:
+            return index[2]
+
+        edges_by_vertex: dict[str, list[CycleEdge]] = defaultdict(list)
+        for edge in edges:
+            edges_by_vertex[edge.source_id].append(edge)
+            if edge.target_id != edge.source_id:
+                edges_by_vertex[edge.target_id].append(edge)
+        self._edge_index = (edges_revision, endpoint_revision, edges_by_vertex)
+        return edges_by_vertex
+
     def get_vertex_edges(
         self,
         vertex_id: str,
@@ -2688,7 +2726,7 @@ class Graph:
         # or both
         return [
             edge
-            for edge in self.edges
+            for edge in self._get_edges_by_vertex().get(vertex_id, ())
             if (edge.source_id == vertex_id and is_source is not False)
             or (edge.target_id == vertex_id and is_target is not False)
         ]
