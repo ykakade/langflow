@@ -4256,5 +4256,13 @@
   "settings.upgrade.applyNeedsPreview": "Sélectionnez des flux et prévisualisez-les d’abord.",
   "settings.upgrade.applyNothingReady": "Aucun des flux prévisualisés ne peut être mis à jour automatiquement.",
   "settings.upgrade.applyNeedsConfirmation": "Confirmez que vous avez examiné les mises à jour et disposez d’une sauvegarde récente.",
-  "settings.upgrade.check.release": "Langflow {{version}}"
+  "settings.upgrade.check.release": "Langflow {{version}}",
+  "mcpCompatibility.title": "Cette modification perturbe les appelants MCP existants",
+  "mcpCompatibility.description": "Les requêtes qui fonctionnent aujourd'hui échoueront si vous continuez.",
+  "mcpCompatibility.requiredFieldAdded": "Nouvelle entrée obligatoire : {{field}}",
+  "mcpCompatibility.fieldBecameRequired": "{{field}} est désormais obligatoire",
+  "mcpCompatibility.enumValuesRemoved": "{{field}} n'accepte plus : {{values}}",
+  "mcpCompatibility.acceptedValuesNarrowed": "{{field}} n'accepte plus certaines de ses anciennes valeurs",
+  "mcpCompatibility.sampleRequest": "Requête qui échouera",
+  "mcpCompatibility.checkFailed": "Impossible de vérifier si cette modification perturbe les appelants MCP existants."
 }

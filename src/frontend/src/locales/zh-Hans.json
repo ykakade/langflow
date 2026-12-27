@@ -4255,5 +4255,13 @@
   "settings.upgrade.applyNeedsPreview": "请先选择流程并预览。",
   "settings.upgrade.applyNothingReady": "预览的流程都无法自动更新。",
   "settings.upgrade.applyNeedsConfirmation": "请确认你已检查更新并有最新的备份。",
-  "settings.upgrade.check.release": "Langflow {{version}}"
+  "settings.upgrade.check.release": "Langflow {{version}}",
+  "mcpCompatibility.title": "此更改会破坏现有的 MCP 调用",
+  "mcpCompatibility.description": "继续后，目前有效的请求将会失败。",
+  "mcpCompatibility.requiredFieldAdded": "新增必填输入：{{field}}",
+  "mcpCompatibility.fieldBecameRequired": "{{field}} 现在为必填项",
+  "mcpCompatibility.enumValuesRemoved": "{{field}} 不再接受：{{values}}",
+  "mcpCompatibility.acceptedValuesNarrowed": "{{field}} 不再接受之前的部分值",
+  "mcpCompatibility.sampleRequest": "将会失败的请求",
+  "mcpCompatibility.checkFailed": "无法检查此更改是否会破坏现有的 MCP 调用。"
 }

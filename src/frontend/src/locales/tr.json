@@ -4255,5 +4255,13 @@
   "settings.upgrade.applyNeedsPreview": "Önce Flow'ları seçip önizleyin.",
   "settings.upgrade.applyNothingReady": "Önizlenen Flow'ların hiçbiri otomatik olarak güncellenemiyor.",
   "settings.upgrade.applyNeedsConfirmation": "Güncellemeleri gözden geçirdiğinizi ve güncel bir yedeğiniz olduğunu onaylayın.",
-  "settings.upgrade.check.release": "Langflow {{version}}"
+  "settings.upgrade.check.release": "Langflow {{version}}",
+  "mcpCompatibility.title": "Bu değişiklik mevcut MCP çağrılarını bozar",
+  "mcpCompatibility.description": "Devam ederseniz bugün çalışan istekler başarısız olur.",
+  "mcpCompatibility.requiredFieldAdded": "Yeni zorunlu girdi: {{field}}",
+  "mcpCompatibility.fieldBecameRequired": "{{field}} artık zorunlu",
+  "mcpCompatibility.enumValuesRemoved": "{{field}} artık şunları kabul etmiyor: {{values}}",
+  "mcpCompatibility.acceptedValuesNarrowed": "{{field}} önceki değerlerinden bazılarını artık kabul etmiyor",
+  "mcpCompatibility.sampleRequest": "Başarısız olacak istek",
+  "mcpCompatibility.checkFailed": "Bu değişikliğin mevcut MCP çağrılarını bozup bozmadığı denetlenemedi."
 }

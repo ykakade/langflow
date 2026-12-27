@@ -12,7 +12,18 @@ jest.mock("@/hooks/flows/use-restore-version", () => ({
   },
 }));
 
-let currentFlowMock: { id: string; version_token?: string | null };
+jest.mock("@/components/core/mcpCompatibilityWarning", () => ({
+  __esModule: true,
+  default: (props: Record<string, unknown>) => (
+    <div data-testid="mcp-warning">{JSON.stringify(props)}</div>
+  ),
+}));
+
+let currentFlowMock: {
+  id: string;
+  version_token?: string | null;
+  mcp_enabled?: boolean;
+};
 jest.mock("@/stores/flowsManagerStore", () => ({
   __esModule: true,
   default: (selector: (state: unknown) => unknown) =>
@@ -57,5 +68,32 @@ describe("RestoreVersionButton", () => {
     renderRestore();
 
     expect(restoreHookMock).toHaveBeenCalledWith("flow-1", undefined);
+  });
+
+  it("should compare the saved flow with the version when the flow is an MCP tool", async () => {
+    currentFlowMock = { id: "flow-1", mcp_enabled: true };
+    const user = userEvent.setup();
+    renderRestore();
+    await user.click(screen.getByRole("button", { name: /^Restore$/ }));
+
+    expect(screen.getByTestId("mcp-warning")).toHaveTextContent(
+      JSON.stringify({
+        flowId: "flow-1",
+        targetVersionId: "historical-entry",
+      }),
+    );
+    // The warning is advisory, so restoring stays available.
+    expect(
+      screen.getAllByRole("button", { name: /^Restore$/ })[1],
+    ).toBeEnabled();
+  });
+
+  it("should not check MCP callers when the flow is not an MCP tool", async () => {
+    currentFlowMock = { id: "flow-1", mcp_enabled: false };
+    const user = userEvent.setup();
+    renderRestore();
+    await user.click(screen.getByRole("button", { name: /^Restore$/ }));
+
+    expect(screen.queryByTestId("mcp-warning")).not.toBeInTheDocument();
   });
 });

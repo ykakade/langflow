@@ -117,6 +117,11 @@ export default function DeployChoiceDialog({
             loading={isLoadingReviewAttachment}
             onSelectAttachment={handleSelectAttachment}
             newVersionTag={snapshotVersionTag}
+            flowId={flowId}
+            newVersionId={snapshotVersionId}
+            // A Fly deployment is a Langflow server, so it advertises the flow's
+            // own inputs. watsonx Orchestrate tools always take a single "input".
+            servesMcpSchema={selectedProvider?.provider_key === "fly"}
             isBusy={isBusy}
             onBack={handleBack}
             onConfirm={handleReviewConfirm}

@@ -85,6 +85,13 @@ jest.mock(
   }),
 );
 
+jest.mock("@/components/core/mcpCompatibilityWarning", () => ({
+  __esModule: true,
+  default: (props: Record<string, unknown>) => (
+    <div data-testid="mcp-warning">{JSON.stringify(props)}</div>
+  ),
+}));
+
 import DeployChoiceDialog from "../index";
 
 // ---------------------------------------------------------------------------
@@ -758,6 +765,57 @@ describe("DeployChoiceDialog — update phase", () => {
       { id: "dep-1", name: "My Bot" },
       "p1",
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests — MCP compatibility
+// ---------------------------------------------------------------------------
+
+describe("DeployChoiceDialog — MCP compatibility", () => {
+  const openReview = async (providerKey: string) => {
+    const user = userEvent.setup();
+    mockDeploymentsData = { deployments: [makeDeployment()] };
+    mockAttachmentsData = {
+      flow_versions: [
+        {
+          id: "version-old",
+          flow_id: "flow-1",
+          flow_name: "Flow",
+          version_number: 1,
+          attached_at: null,
+          provider_snapshot_id: "snap-1",
+          provider_data: null,
+        },
+      ],
+      page: 1,
+      size: 50,
+      total: 1,
+    };
+    renderDialog({ providers: [makeProvider("p1", "Provider", providerKey)] });
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByText("Update Deployment");
+  };
+
+  it("compares the deployed version with the new one on Fly", async () => {
+    await openReview("fly");
+
+    expect(screen.getByTestId("mcp-warning")).toHaveTextContent(
+      JSON.stringify({
+        flowId: "flow-1",
+        baseVersionId: "version-old",
+        targetVersionId: "snap-new",
+      }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Replace v1 with v2.0" }),
+    ).toBeEnabled();
+  });
+
+  it("skips the check on watsonx, whose tools don't use the flow's inputs", async () => {
+    await openReview("watsonx-orchestrate");
+
+    expect(screen.queryByTestId("mcp-warning")).not.toBeInTheDocument();
   });
 });
 

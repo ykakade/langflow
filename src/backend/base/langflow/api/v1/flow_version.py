@@ -1,3 +1,4 @@
+import asyncio
 import copy
 from datetime import datetime, timezone
 from typing import Annotated
@@ -19,6 +20,8 @@ from langflow.api.v1.flow_validation import flow_validation_error
 from langflow.api.v1.flows import _validate_catalog_policy_for_write
 from langflow.api.v1.mappers.deployments.helpers import get_owned_provider_account_or_404
 from langflow.api.v1.mappers.deployments.sync import sync_flow_version_attachments
+from langflow.helpers.flow import json_schema_from_flow
+from langflow.helpers.mcp_compatibility import McpCompatibilityRead, find_breaking_input_changes
 from langflow.services.audit import vocabulary as audit_vocab
 from langflow.services.audit.operations import audited_permission, audited_route, stage_flow_succeeded
 from langflow.services.authorization import FlowAction, ensure_flow_permission
@@ -198,6 +201,50 @@ async def list_flow_versions(
 # TODO: Full-version export endpoint (export flow with all version entries embedded).
 # This is planned as a follow-up feature. The per-version export (exporting a single
 # version as a standalone flow) is available via the GET /{version_id} endpoint.
+
+
+async def _load_mcp_input_schema(session: AsyncSession, flow: Flow, version_id: UUID | None) -> dict:
+    """Return the input schema MCP advertises for a version, or for the saved flow when no id is given."""
+    if version_id is None:
+        data = flow.data
+    else:
+        try:
+            entry = await get_flow_version_entry_or_raise(session, version_id, _history_owner(flow), flow_id=flow.id)
+        except FlowVersionNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Version entry not found") from exc
+        if entry.data is None:
+            raise HTTPException(status_code=400, detail="Cannot compare a version with no data")
+        data = entry.data
+
+    try:
+        # Deriving the schema parses the whole graph synchronously, so keep it off the event loop.
+        return await asyncio.to_thread(json_schema_from_flow, Flow(name=flow.name, user_id=flow.user_id, data=data))
+    except Exception as exc:
+        await logger.awarning("Could not derive the MCP input schema of flow %s: %s", flow.id, type(exc).__name__)
+        raise HTTPException(status_code=422, detail="The flow's MCP tool input could not be read.") from exc
+
+
+# Declared before "/{version_id}", which would otherwise capture this path.
+@router.get("/mcp-compatibility")
+async def check_mcp_compatibility(
+    flow_id: UUID,
+    current_user: CurrentActiveUser,
+    session: DbSession,
+    base_version_id: Annotated[
+        UUID | None, Query(description="Version that callers use today. Defaults to the saved flow.")
+    ] = None,
+    target_version_id: Annotated[
+        UUID | None, Query(description="Version about to be published. Defaults to the saved flow.")
+    ] = None,
+) -> McpCompatibilityRead:
+    """Report MCP tool input changes that would reject requests existing callers already send."""
+    if base_version_id is None and target_version_id is None:
+        raise HTTPException(status_code=422, detail="Provide base_version_id, target_version_id, or both.")
+    flow = await _get_user_flow(session, flow_id, current_user)
+    base_schema = await _load_mcp_input_schema(session, flow, base_version_id)
+    target_schema = await _load_mcp_input_schema(session, flow, target_version_id)
+    changes = find_breaking_input_changes(base_schema, target_schema)
+    return McpCompatibilityRead(compatible=not changes, changes=changes)
 
 
 @router.get("/{version_id}")

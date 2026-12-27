@@ -28,3 +28,21 @@ export type FlowVersionListResponse = {
   entries: FlowVersionEntry[];
   max_entries: number;
 };
+
+export type McpInputChange = {
+  kind:
+    | "required_field_added"
+    | "field_became_required"
+    | "enum_values_removed"
+    | "accepted_values_narrowed";
+  field: string;
+  /** Enum values the field no longer accepts; empty for other kinds. */
+  removed_values: unknown[];
+  /** Tool arguments that work today and fail after publishing. */
+  sample_request: Record<string, unknown>;
+};
+
+export type McpCompatibility = {
+  compatible: boolean;
+  changes: McpInputChange[];
+};

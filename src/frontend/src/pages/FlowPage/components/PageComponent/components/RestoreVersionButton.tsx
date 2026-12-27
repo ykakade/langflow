@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import ForwardedIconComponent from "@/components/common/genericIconComponent";
+import McpCompatibilityWarning from "@/components/core/mcpCompatibilityWarning";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -25,6 +26,12 @@ export default function RestoreVersionButton({
     state.currentFlow?.id === flowId
       ? state.currentFlow.version_token
       : undefined,
+  );
+  // Restoring replaces the saved flow, which is what MCP clients call.
+  const isMcpTool = useFlowsManagerStore(
+    (state) =>
+      state.currentFlow?.id === flowId &&
+      state.currentFlow.mcp_enabled === true,
   );
   const { restore, isRestoring } = useRestoreVersion(flowId, versionToken);
   const { setActiveSection } = useSidebar();
@@ -69,7 +76,7 @@ export default function RestoreVersionButton({
       {showConfirm &&
         createPortal(
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="mx-4 flex w-full max-w-md flex-col gap-4 rounded-xl border bg-background p-6 shadow-lg">
+            <div className="mx-4 flex max-h-[90vh] w-full max-w-md flex-col gap-4 rounded-xl border overflow-y-auto bg-background p-6 shadow-lg">
               <div className="flex items-center gap-2">
                 <ForwardedIconComponent
                   name="RotateCcw"
@@ -83,6 +90,12 @@ export default function RestoreVersionButton({
                 Restore <strong>{versionTag}</strong>? This will replace your
                 current canvas.
               </p>
+              {isMcpTool && (
+                <McpCompatibilityWarning
+                  flowId={flowId}
+                  targetVersionId={versionId}
+                />
+              )}
               <div className="flex items-center space-x-2">
                 <Checkbox
                   id="save-draft"

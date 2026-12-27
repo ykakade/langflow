@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import ForwardedIconComponent from "@/components/common/genericIconComponent";
+import McpCompatibilityWarning from "@/components/core/mcpCompatibilityWarning";
 import { Button } from "@/components/ui/button";
 import {
   DialogDescription,
@@ -18,6 +19,10 @@ interface ReviewPhaseContentProps {
   loading?: boolean;
   onSelectAttachment: (providerSnapshotId: string) => void;
   newVersionTag: string;
+  flowId: string;
+  newVersionId: string;
+  /** Whether the deployment serves the flow's own input schema to MCP clients. */
+  servesMcpSchema: boolean;
   isBusy: boolean;
   onBack: () => void;
   onConfirm: () => void;
@@ -30,6 +35,9 @@ export default function ReviewPhaseContent({
   loading = false,
   onSelectAttachment,
   newVersionTag,
+  flowId,
+  newVersionId,
+  servesMcpSchema,
   isBusy,
   onBack,
   onConfirm,
@@ -98,6 +106,14 @@ export default function ReviewPhaseContent({
             })}
           </p>
         </div>
+
+        {servesMcpSchema && (
+          <McpCompatibilityWarning
+            flowId={flowId}
+            baseVersionId={attachment.flow_version_id}
+            targetVersionId={newVersionId}
+          />
+        )}
 
         <div className="space-y-3">
           <div className="space-y-2">
